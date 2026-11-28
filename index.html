@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CozyMeet — Họp Nhóm & Theo Dõi Giờ Học</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts hỗ trợ tiếng Việt sắc nét -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Biến màu mặc định lấy cảm hứng từ Google Material 3 / Google Meet */
+        :root {
+            --accent: #1a73e8;
+            --accent-hover: #1557b0;
+            --accent-soft: #e8f0fe;
+            --accent-text: #1967d2;
+            --surface: #ffffff;
+            --surface-alt: #f8f9fa;
+            --surface-hover: #f1f3f4;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --border: #dadce0;
+            --stage-bg: #202124;
+            --stage-control: #3c4043;
+            --stage-control-hover: #4a4e52;
+            --font-main: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+            --bg-image: none;
+        }
+
+        html, body {
+            font-family: var(--font-main);
+            background-color: var(--surface);
+            background-image: var(--bg-image);
+            background-size: cover;
+            background-attachment: fixed;
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* Bề mặt thẻ tiêu chuẩn Material */
+        .m-surface {
+            background-color: var(--surface);
+            border-color: var(--border);
+        }
+        .m-surface-alt {
+            background-color: var(--surface-alt);
+            border-color: var(--border);
+        }
+        .m-text-primary { color: var(--text-primary); }
+        .m-text-secondary { color: var(--text-secondary); }
+        .m-border { border-color: var(--border); }
+
+        .btn-accent {
+            background-color: var(--accent);
+            color: #ffffff;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-accent:hover {
+            background-color: var(--accent-hover);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+        }
+
+        .btn-accent-soft {
+            background-color: var(--accent-soft);
+            color: var(--accent-text);
+            transition: filter 0.15s ease;
+        }
+        .btn-accent-soft:hover {
+            filter: brightness(0.96);
+        }
+
+        .btn-icon {
+            color: var(--text-secondary);
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .btn-icon:hover {
+            background-color: var(--surface-hover);
+            color: var(--text-primary);
+        }
+
+        /* Nút tròn điều khiển phòng họp kiểu Google Meet */
+        .meet-ctrl {
+            width: 44px;
+            height: 44px;
+            border-radius: 9999px;
+            background-color: var(--stage-control);
+            color: #e8eaed;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+        .meet-ctrl:hover {
+            background-color: var(--stage-control-hover);
+        }
+        .meet-ctrl:active {
+            transform: scale(0.95);
+        }
+        .meet-ctrl.is-danger {
+            background-color: #ea4335;
+            color: #ffffff;
+        }
+        .meet-ctrl.is-danger:hover {
+            background-color: #d93025;
+        }
+        .meet-ctrl.is-active {
+            background-color: #8ab4f8;
+            color: #202124;
+        }
+
+        /* Khung chọn ảnh nền Lofi tối giản */
+        .bg-lofi-mist {
+            --bg-image: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(244,247,251,0.94)),
+                        radial-gradient(circle at 88% 12%, rgba(26,115,232,0.08), transparent 40%);
+        }
+        .bg-lofi-sage {
+            --bg-image: linear-gradient(180deg, rgba(248,251,248,0.93), rgba(238,245,240,0.94)),
+                        radial-gradient(circle at 15% 85%, rgba(67,138,94,0.09), transparent 45%);
+        }
+        .bg-lofi-warm {
+            --bg-image: linear-gradient(180deg, rgba(253,250,247,0.93), rgba(247,241,234,0.95)),
+                        radial-gradient(circle at 82% 82%, rgba(161,107,71,0.09), transparent 45%);
+        }
+
+        /* Thanh cuộn mảnh */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(95, 99, 104, 0.28); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(95, 99, 104, 0.45); }
+
+        /* Hiệu ứng chọn thẻ phông nền ảo */
+        .vb-selected {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Thông báo Toast (kiểu Snackbar góc dưới trái như Google Meet) -->
+    <div id="toast-container" class="fixed bottom-24 left-5 z-[70] flex flex-col gap-2 max-w-sm w-[calc(100%-40px)] pointer-events-none"></div>
+
+    <!-- =========================================================================
+         CHẾ ĐỘ 1: MÀN HÌNH CHÍNH (LẤY CẢM HỨNG TỪ GOOGLE MEET HOME)
+         ========================================================================= -->
+    <div id="home-view" class="min-h-screen flex flex-col">
+        <!-- Thanh điều hướng trên cùng (64px chuẩn Google) -->
+        <header class="h-16 px-4 sm:px-6 flex items-center justify-between m-surface border-b">
+            <!-- Logo thương hiệu tối giản -->
+            <div class="flex items-center gap-2.5 select-none">
+                <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <rect x="2" y="5" width="20" height="22" rx="4" fill="var(--accent)"/>
+                    <path d="M22 12.2L29.2 7.8C29.7 7.5 30.4 7.8 30.4 8.5V23.5C30.4 24.2 29.7 24.5 29.2 24.2L22 19.8V12.2Z" fill="var(--accent)" fill-opacity="0.72"/>
+                    <circle cx="12" cy="16" r="3.2" fill="#ffffff"/>
+                </svg>
+                <span class="text-[20px] font-semibold tracking-tight m-text-primary">Cozy<span class="font-normal m-text-secondary">Meet</span></span>
+            </div>
+
+            <!-- Đồng hồ thực & Các nút công cụ bên phải -->
+            <div class="flex items-center gap-1 sm:gap-2">
+                <div id="live-datetime" class="hidden md:block text-[15px] m-text-secondary mr-3 tabular-nums">
+                    --:-- • ---
+                </div>
+
+                <button onclick="openSidePanel('stats')" title="Thống kê giờ họp" class="btn-icon px-2.5 py-2 rounded-lg flex items-center gap-2 text-sm font-medium">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                    <span class="hidden sm:inline">Thống kê</span>
+                    <span id="home-today-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full btn-accent-soft">0p</span>
+                </button>
+
+                <button onclick="openSidePanel('theme')" title="Giao diện & Máy chủ" class="btn-icon p-2.5 rounded-full">
+                    <i data-lucide="palette" class="w-5 h-5"></i>
+                </button>
+
+                <button onclick="openSidePanel('server')" title="Cài đặt máy chủ cuộc gọi" class="btn-icon p-2.5 rounded-full">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Nội dung trung tâm 2 cột cân đối kiểu Google Meet -->
+        <main class="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-10 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <!-- CỘT TRÁI: Tiêu đề, Tạo phòng & Nhập mã -->
+            <div class="lg:col-span-6 space-y-6">
+                <div class="space-y-3">
+                    <h1 class="text-3xl sm:text-[40px] leading-[1.18] font-normal tracking-tight m-text-primary">
+                        Cuộc họp và phòng học trực tuyến cho mọi người
+                    </h1>
+                    <p class="text-[15px] sm:text-base m-text-secondary leading-relaxed max-w-lg">
+                        Kết nối nhóm học nhanh chóng không cần đăng nhập, tự động ghi nhận tổng giờ họp theo ngày và hỗ trợ đổi phông nền ảo.
+                    </p>
+                </div>
+
+                <!-- Thanh thao tác chính: Nút Cuộc họp mới + Ô nhập mã phòng -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                    <!-- Dropdown Cuộc họp mới -->
+                    <div class="relative shrink-0">
+                        <button onclick="toggleNewMeetingMenu()" id="btn-new-meeting" class="w-full sm:w-auto btn-accent h-12 px-5 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2">
+                            <i data-lucide="video" class="w-[18px] h-[18px]"></i>
+                            <span>Cuộc họp mới</span>
+                        </button>
+                        <div id="new-meeting-menu" class="hidden absolute left-0 mt-1.5 w-64 m-surface border rounded-lg shadow-lg py-1.5 z-30">
+                            <button onclick="createMeetingLinkLater()" class="w-full px-4 py-2.5 text-left text-sm m-text-primary hover:bg-black/[0.04] flex items-center gap-3">
+                                <i data-lucide="link" class="w-4 h-4 m-text-secondary"></i>
+                                <span>Tạo cuộc họp để dùng sau</span>
+                            </button>
+                            <button onclick="startInstantMeeting()" class="w-full px-4 py-2.5 text-left text-sm m-text-primary hover:bg-black/[0.04] flex items-center gap-3">
+                                <i data-lucide="plus" class="w-4 h-4 m-text-secondary"></i>
+                                <span>Bắt đầu cuộc họp tức thì</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Ô nhập mã phòng + Nút Tham gia -->
+                    <div class="flex items-center gap-2 flex-1">
+                        <div class="relative flex-1">
+                            <i data-lucide="keyboard" class="w-[18px] h-[18px] absolute left-3.5 top-1/2 -translate-y-1/2 m-text-secondary"></i>
+                            <input type="text" id="room-input" oninput="onRoomInputChange()" onkeydown="if(event.key==='Enter') joinRoomFromInput()"
+                                placeholder="Nhập mã hoặc tên phòng"
+                                class="w-full h-12 pl-10 pr-3 rounded-md border m-border bg-transparent text-sm m-text-primary focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent">
+                        </div>
+                        <button id="btn-join-inline" onclick="joinRoomFromInput()" disabled
+                            class="h-12 px-4 rounded-md text-sm font-medium text-[var(--accent-text)] disabled:text-gray-400 disabled:cursor-not-allowed hover:bg-[var(--accent-soft)] disabled:hover:bg-transparent transition shrink-0">
+                            Tham gia
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tùy chọn tên hiển thị & Chủ đề buổi họp -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <label for="display-name-input" class="block text-xs font-medium m-text-secondary mb-1">Tên hiển thị của bạn</label>
+                        <input type="text" id="display-name-input" oninput="saveUserPrefs()" placeholder="VD: Minh Anh"
+                            class="w-full h-10 px-3 rounded-md border m-border bg-transparent text-sm m-text-primary focus:outline-none focus:border-[var(--accent)]">
+                    </div>
+                    <div>
+                        <label for="meeting-topic-input" class="block text-xs font-medium m-text-secondary mb-1">Chủ đề buổi họp (để lưu lịch sử)</label>
+                        <input type="text" id="meeting-topic-input" oninput="saveUserPrefs()" placeholder="VD: Ôn thi IELTS / Đồ án tuần 5"
+                            class="w-full h-10 px-3 rounded-md border m-border bg-transparent text-sm m-text-primary focus:outline-none focus:border-[var(--accent)]">
+                    </div>
+                </div>
+
+                <!-- Đường kẻ mảnh + Thông tin máy chủ ổn định -->
+                <div class="pt-5 border-t m-border flex flex-wrap items-center justify-between gap-2 text-xs m-text-secondary">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>Máy chủ: <strong id="home-server-label" class="m-text-primary font-medium">meet.ffmuc.net</strong> (Không giới hạn 5 phút)</span>
+                    </div>
+                    <button onclick="openSidePanel('server')" class="text-[var(--accent-text)] hover:underline font-medium">
+                        Đổi máy chủ
+                    </button>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: KHUNG KIỂM TRA CAMERA TRƯỚC KHI HỌP (GREEN ROOM) + TÓM TẮT GIỜ HỌP -->
+            <div class="lg:col-span-6 space-y-5">
+                <!-- Khung kiểm tra Camera trước khi vào phòng giống Google Meet -->
+                <div class="rounded-xl overflow-hidden bg-[#202124] aspect-video relative shadow-md flex items-center justify-center">
+                    <video id="preview-video" autoplay muted playsinline class="w-full h-full object-cover scale-x-[-1] hidden"></video>
+
+                    <!-- Trạng thái tắt camera -->
+                    <div id="preview-placeholder" class="text-center px-6">
+                        <div id="preview-avatar" class="w-20 h-20 rounded-full bg-[#3c4043] text-[#e8eaed] text-2xl font-medium mx-auto flex items-center justify-center mb-3 select-none">
+                            B
+                        </div>
+                        <p class="text-sm text-[#e8eaed] font-medium">Máy ảnh đang tắt</p>
+                        <p class="text-xs text-[#9aa0a6] mt-1">Bạn có thể bật thử camera trước khi tham gia phòng</p>
+                    </div>
+
+                    <!-- Nút bật/tắt thử Camera & Mic ngay trong khung xem trước -->
+                    <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3">
+                        <button onclick="togglePreviewMic()" id="btn-preview-mic" title="Mặc định Mic khi vào phòng" class="meet-ctrl is-danger">
+                            <i data-lucide="mic-off" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="togglePreviewCam()" id="btn-preview-cam" title="Bật/tắt thử Camera" class="meet-ctrl is-danger">
+                            <i data-lucide="video-off" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Thanh tóm tắt giờ họp tối giản dưới khung xem trước -->
+                <div class="m-surface-alt border rounded-xl px-4 py-3.5 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-5 sm:gap-7">
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider m-text-secondary font-medium">Hôm nay</p>
+                            <p id="summary-today" class="text-base font-semibold m-text-primary mt-0.5 tabular-nums">0p</p>
+                        </div>
+                        <div class="w-px h-7 bg-[var(--border)]"></div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider m-text-secondary font-medium">Tuần này</p>
+                            <p id="summary-week" class="text-base font-semibold m-text-primary mt-0.5 tabular-nums">0p</p>
+                        </div>
+                        <div class="w-px h-7 bg-[var(--border)]"></div>
+                        <div>
+                            <p class="text-[11px] uppercase tracking-wider m-text-secondary font-medium">Tháng này</p>
+                            <p id="summary-month" class="text-base font-semibold m-text-primary mt-0.5 tabular-nums">0p</p>
+                        </div>
+                    </div>
+                    <button onclick="openSidePanel('stats')" class="text-xs font-medium text-[var(--accent-text)] hover:underline inline-flex items-center gap-1 shrink-0">
+                        <span>Xem biểu đồ</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- =========================================================================
+         CHẾ ĐỘ 2: PHÒNG HỌP TOÀN MÀN HÌNH (CHUẨN GOOGLE MEET DARK STAGE #202124)
+         ========================================================================= -->
+    <div id="meeting-view" class="hidden fixed inset-0 z-40 bg-[#202124] text-[#e8eaed] flex flex-col h-screen w-screen overflow-hidden">
+        <!-- Khu vực Video + Side Panel nổi (chiếm trọn không gian phía trên thanh điều khiển) -->
+        <div class="flex-1 flex min-h-0 p-2.5 sm:p-3.5 pb-0 gap-3 relative">
+            <!-- Khung Video Jitsi chiếm 100% không gian khả dụng -->
+            <div class="flex-1 relative rounded-xl overflow-hidden bg-[#17181a] flex items-center justify-center">
+                <!-- Trạng thái đang kết nối -->
+                <div id="meeting-loading" class="text-center px-6">
+                    <div class="w-10 h-10 border-2 border-[#8ab4f8] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                    <p class="text-sm font-medium text-[#e8eaed]">Đang kết nối vào phòng họp...</p>
+                    <p id="meeting-loading-server" class="text-xs text-[#9aa0a6] mt-1">Máy chủ: meet.ffmuc.net</p>
+                </div>
+
+                <!-- Container nhúng Jitsi -->
+                <div id="jitsi-mount" class="w-full h-full hidden"></div>
+
+                <!-- Banner cảnh báo nếu bị ngắt đột ngột kèm nút Kết nối lại -->
+                <div id="reconnect-overlay" class="hidden absolute inset-0 bg-[#202124]/95 z-20 flex items-center justify-center p-6">
+                    <div class="max-w-md text-center space-y-4">
+                        <div class="w-12 h-12 rounded-full bg-[#3c4043] text-[#f28b82] mx-auto flex items-center justify-center">
+                            <i data-lucide="wifi-off" class="w-6 h-6"></i>
+                        </div>
+                        <h2 class="text-lg font-medium text-white">Cuộc gọi đã tạm ngắt kết nối</h2>
+                        <p id="reconnect-reason" class="text-xs text-[#9aa0a6] leading-relaxed">
+                            Thời gian đã họp của bạn vừa được tự động lưu lại. Bạn có thể kết nối lại ngay hoặc đổi sang máy chủ khác nếu máy chủ hiện tại quá tải.
+                        </p>
+                        <div class="flex items-center justify-center gap-3 pt-1">
+                            <button onclick="reconnectCurrentRoom()" class="btn-accent px-5 py-2.5 rounded-full text-sm font-medium">
+                                Kết nối lại ngay
+                            </button>
+                            <button onclick="exitMeetingViewOnly()" class="px-5 py-2.5 rounded-full text-sm font-medium bg-[#3c4043] hover:bg-[#4a4e52] text-white transition">
+                                Về màn hình chính
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Floating Side Panel (Kiểu Google Meet — Chỉ hiện khi người dùng bấm mở) -->
+            <aside id="meeting-side-panel" class="hidden w-full sm:w-[360px] shrink-0 m-surface rounded-xl shadow-2xl border flex-col overflow-hidden absolute sm:relative inset-2.5 sm:inset-auto z-30">
+                <!-- Header Side Panel -->
+                <div class="h-14 px-4 border-b m-border flex items-center justify-between shrink-0">
+                    <h3 id="meeting-panel-title" class="text-[15px] font-semibold m-text-primary">Chi tiết cuộc họp</h3>
+                    <button onclick="closeMeetingSidePanel()" class="btn-icon p-1.5 rounded-full">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <!-- Nội dung động (chuyển đổi giữa Phông nền ảo / Thông tin phòng / Thống kê) -->
+                <div id="meeting-panel-body" class="flex-1 overflow-y-auto p-4 m-text-primary"></div>
+            </aside>
+        </div>
+
+        <!-- THANH ĐIỀU KHIỂN DƯỚI CÙNG CHUẨN GOOGLE MEET (h-20) -->
+        <footer class="h-20 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 select-none">
+            <!-- BÊN TRÁI: Giờ hiện tại | Mã phòng | Đồng hồ đếm giờ họp -->
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span id="stage-clock" class="hidden md:inline text-sm font-medium text-[#e8eaed] tabular-nums">--:--</span>
+                <span class="hidden md:inline text-[#5f6368]">|</span>
+                <button onclick="copyInviteLink()" title="Nhấn để sao chép link mời" class="flex items-center gap-1.5 text-sm font-medium text-[#e8eaed] hover:text-white truncate max-w-[120px] sm:max-w-[180px]">
+                    <span id="stage-room-code" class="truncate">---</span>
+                    <i data-lucide="copy" class="w-3.5 h-3.5 text-[#9aa0a6] shrink-0"></i>
+                </button>
+                <!-- Bộ đếm thời lượng buổi họp gọn nhẹ -->
+                <button onclick="toggleStopwatch()" title="Nhấn để tạm dừng hoặc tiếp tục tính giờ họp" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#3c4043] hover:bg-[#4a4e52] transition text-xs font-medium tabular-nums shrink-0">
+                    <span id="stage-timer-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span id="stage-timer-text">00:00:00</span>
+                </button>
+            </div>
+
+            <!-- CHÍNH GIỮA: Các nút tròn đặc trưng của Google Meet -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="toggleCallMic()" id="ctrl-mic" title="Bật / Tắt micro" class="meet-ctrl">
+                    <i data-lucide="mic" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleCallCam()" id="ctrl-cam" title="Bật / Tắt máy ảnh" class="meet-ctrl">
+                    <i data-lucide="video" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleMeetingSidePanel('vb')" id="ctrl-vb" title="Áp dụng hiệu ứng hình ảnh & phông nền" class="meet-ctrl">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleCallScreenShare()" id="ctrl-screen" title="Trình bày màn hình" class="meet-ctrl hidden sm:inline-flex">
+                    <i data-lucide="monitor-up" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleCallRaiseHand()" id="ctrl-hand" title="Giơ tay phát biểu" class="meet-ctrl hidden md:inline-flex">
+                    <i data-lucide="hand" class="w-5 h-5"></i>
+                </button>
+                <button onclick="endAndSaveMeeting()" title="Rời khỏi cuộc gọi & Lưu giờ họp" class="h-11 px-5 rounded-full bg-[#ea4335] hover:bg-[#d93025] text-white inline-flex items-center justify-center transition active:scale-95 ml-1">
+                    <i data-lucide="phone-off" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- BÊN PHẢI: Chi tiết phòng, Chat, Thống kê giờ họp, Giao diện -->
+            <div class="flex items-center gap-1 sm:gap-1.5">
+                <button onclick="toggleMeetingSidePanel('info')" id="ctrl-info" title="Chi tiết cuộc họp & Máy chủ" class="w-10 h-10 rounded-full hover:bg-[#3c4043] text-[#e8eaed] hidden sm:inline-flex items-center justify-center transition">
+                    <i data-lucide="info" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleCallChat()" title="Mở khung trò chuyện trong cuộc gọi" class="w-10 h-10 rounded-full hover:bg-[#3c4043] text-[#e8eaed] inline-flex items-center justify-center transition">
+                    <i data-lucide="message-square" class="w-5 h-5"></i>
+                </button>
+                <button onclick="toggleMeetingSidePanel('stats')" id="ctrl-stats" title="Thống kê giờ họp" class="w-10 h-10 rounded-full hover:bg-[#3c4043] text-[#e8eaed] inline-flex items-center justify-center transition">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                </button>
+                <button onclick="openSidePanel('theme')" title="Giao diện" class="w-10 h-10 rounded-full hover:bg-[#3c4043] text-[#e8eaed] hidden md:inline-flex items-center justify-center transition">
+                    <i data-lucide="palette" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =========================================================================
+         NGĂN TRƯỢT TOÀN CỤC (DÙNG Ở MÀN HÌNH CHÍNH & CÀI ĐẶT GIAO DIỆN/MÁY CHỦ)
+         ========================================================================= -->
+    <div id="global-drawer-backdrop" onclick="closeGlobalDrawer()" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px]"></div>
+    <aside id="global-drawer" class="fixed top-0 right-0 z-[60] h-full w-full max-w-md m-surface border-l shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col">
+        <div class="h-16 px-5 border-b m-border flex items-center justify-between shrink-0">
+            <h3 id="global-drawer-title" class="text-base font-semibold m-text-primary">Thống kê</h3>
+            <button onclick="closeGlobalDrawer()" class="btn-icon p-2 rounded-full">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div id="global-drawer-body" class="flex-1 overflow-y-auto p-5"></div>
+    </aside>
+
+    <!-- =========================================================================
+         MODAL: THÊM THỦ CÔNG BUỔI HỌP
+         ========================================================================= -->
+    <div id="manual-modal" class="hidden fixed inset-0 z-[70] bg-black/40 items-center justify-center p-4">
+        <div class="m-surface border rounded-xl w-full max-w-sm p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b m-border">
+                <h3 class="text-base font-semibold m-text-primary">Ghi nhận buổi họp thủ công</h3>
+                <button onclick="closeManualModal()" class="btn-icon p-1.5 rounded-full">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form onsubmit="submitManualSession(event)" class="space-y-3.5 text-sm">
+                <div>
+                    <label class="block text-xs font-medium m-text-secondary mb-1">Tên phòng / Nhóm</label>
+                    <input type="text" id="manual-room" required placeholder="VD: NhomDoAn" class="w-full h-10 px-3 rounded-md border m-border bg-transparent m-text-primary focus:outline-none focus:border-[var(--accent)]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium m-text-secondary mb-1">Chủ đề (tùy chọn)</label>
+                    <input type="text" id="manual-topic" placeholder="VD: Chốt nội dung thuyết trình" class="w-full h-10 px-3 rounded-md border m-border bg-transparent m-text-primary focus:outline-none focus:border-[var(--accent)]">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium m-text-secondary mb-1">Số phút đã họp</label>
+                        <input type="number" id="manual-minutes" value="60" min="1" max="960" required class="w-full h-10 px-3 rounded-md border m-border bg-transparent m-text-primary font-medium focus:outline-none focus:border-[var(--accent)]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium m-text-secondary mb-1">Ngày họp</label>
+                        <input type="date" id="manual-date" required class="w-full h-10 px-3 rounded-md border m-border bg-transparent m-text-primary focus:outline-none focus:border-[var(--accent)]">
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeManualModal()" class="px-4 py-2 rounded-md text-sm font-medium m-text-secondary hover:bg-black/5">Hủy</button>
+                    <button type="submit" class="btn-accent px-4 py-2 rounded-md text-sm font-medium">Lưu buổi họp</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL: CHIA SẺ LINK PHÒNG TẠO TRƯỚC ("Tạo cuộc họp để dùng sau")
+         ========================================================================= -->
+    <div id="link-modal" class="hidden fixed inset-0 z-[70] bg-black/40 items-center justify-center p-4">
+        <div class="m-surface border rounded-xl w-full max-w-md p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold m-text-primary">Đây là thông tin cuộc họp của bạn</h3>
+                <button onclick="closeLinkModal()" class="btn-icon p-1.5 rounded-full">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs m-text-secondary leading-relaxed">
+                Gửi đường liên kết hoặc mã phòng dưới đây cho bạn học. Khi họ mở đường liên kết này, mã phòng và máy chủ sẽ được điền sẵn tự động.
+            </p>
+            <div class="m-surface-alt border rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span id="generated-link-text" class="text-xs font-medium m-text-primary truncate select-all">---</span>
+                <button onclick="copyGeneratedLink()" class="btn-icon p-1.5 rounded-md shrink-0" title="Sao chép">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeLinkModal()" class="px-4 py-2 rounded-md text-sm font-medium m-text-secondary hover:bg-black/5">Đóng</button>
+                <button onclick="joinGeneratedRoomNow()" class="btn-accent px-4 py-2 rounded-md text-sm font-medium">Vào phòng ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           CẤU HÌNH LƯU TRỮ & TRẠNG THÁI ỨNG DỤNG
+           ========================================================================= */
+        const STORAGE_KEYS = {
+            SESSIONS: 'cozymeet_sessions_v3',
+            THEME: 'cozymeet_theme_v3',
+            PREFS: 'cozymeet_prefs_v3',
+            ACTIVE_TIMER: 'cozymeet_active_timer_v3'
+        };
+
+        // Danh sách máy chủ Jitsi công cộng: ưu tiên máy chủ cộng đồng KHÔNG giới hạn 5 phút nhúng
+        const JITSI_SERVERS = [
+            {
+                domain: 'meet.ffmuc.net',
+                name: 'Freifunk München (Đức)',
+                badge: 'Khuyên dùng • Không giới hạn',
+                desc: 'Máy chủ cộng đồng mã nguồn mở ổn định, không bắt đăng nhập, không tự ngắt sau 5 phút.'
+            },
+            {
+                domain: 'meet.guifi.net',
+                name: 'Guifi.net (Châu Âu)',
+                badge: 'Dự phòng • Không giới hạn',
+                desc: 'Máy chủ dự phòng cộng đồng miễn phí nếu máy chủ chính chậm.'
+            },
+            {
+                domain: 'jitsi.member.fsf.org',
+                name: 'FSF Community',
+                badge: 'Dự phòng • Không giới hạn',
+                desc: 'Máy chủ cộng đồng của tổ chức Phần mềm Tự do (FSF).'
+            },
+            {
+                domain: 'meet.jit.si',
+                name: 'Jitsi Public (Gốc)',
+                badge: 'Giới hạn 5 phút khi nhúng',
+                desc: 'Chính sách của meet.jit.si tự động ngắt cuộc gọi nhúng iframe sau 5 phút.'
+            }
+        ];
+
+        // Thư viện ảnh phông nền ảo sắc nét
+        const VIRTUAL_BG_PRESETS = [
+            { id: 'office', label: 'Văn phòng tối giản', url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1280&q=80' },
+            { id: 'library', label: 'Thư viện ấm áp', url: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1280&q=80' },
+            { id: 'studio', label: 'Góc bàn làm việc', url: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1280&q=80' },
+            { id: 'coast', label: 'Hoàng hôn biển', url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1280&q=80' }
+        ];
+
+        // Các bảng màu giao diện (Mặc định chuẩn Google Meet + các bảng màu người dùng yêu cầu)
+        const THEME_PRESETS = {
+            'google': {
+                label: 'Chuẩn Google Meet',
+                swatch: '#1a73e8',
+                accent: '#1a73e8', accentHover: '#1557b0', accentSoft: '#e8f0fe', accentText: '#1967d2',
+                surface: '#ffffff', surfaceAlt: '#f8f9fa', surfaceHover: '#f1f3f4',
+                textPrimary: '#202124', textSecondary: '#5f6368', border: '#dadce0'
+            },
+            'matcha': {
+                label: 'Matcha Xanh Lá',
+                swatch: '#3f7d58',
+                accent: '#3f7d58', accentHover: '#316345', accentSoft: '#e8f3ec', accentText: '#2f6644',
+                surface: '#fafcfa', surfaceAlt: '#f2f7f3', surfaceHover: '#e8f0ea',
+                textPrimary: '#1f2922', textSecondary: '#58695e', border: '#d5e2d8'
+            },
+            'pastel-pink': {
+                label: 'Hồng Pastel',
+                swatch: '#c86584',
+                accent: '#c86584', accentHover: '#b0506e', accentSoft: '#fbeff3', accentText: '#ad4968',
+                surface: '#fffcfd', surfaceAlt: '#faf3f5', surfaceHover: '#f4e7eb',
+                textPrimary: '#2a2225', textSecondary: '#6d5e63', border: '#e9d8de'
+            },
+            'lavender': {
+                label: 'Tím Mộng Mơ',
+                swatch: '#6f5cc2',
+                accent: '#6f5cc2', accentHover: '#5a47ad', accentSoft: '#f0edfa', accentText: '#5c49b0',
+                surface: '#fcfbfe', surfaceAlt: '#f4f2fa', surfaceHover: '#ebe7f6',
+                textPrimary: '#24212e', textSecondary: '#635d73', border: '#ded8ec'
+            },
+            'coffee': {
+                label: 'Nâu Cà Phê Ấm',
+                swatch: '#8c5a3c',
+                accent: '#8c5a3c', accentHover: '#73482f', accentSoft: '#f5ede7', accentText: '#7a4d32',
+                surface: '#fdfbf9', surfaceAlt: '#f6f1ec', surfaceHover: '#eee6de',
+                textPrimary: '#2b221c', textSecondary: '#6e5f55', border: '#e3d8ce'
+            },
+            'dark': {
+                label: 'Dark Mode',
+                swatch: '#8ab4f8',
+                accent: '#8ab4f8', accentHover: '#aecbfa', accentSoft: 'rgba(138,180,248,0.16)', accentText: '#8ab4f8',
+                surface: '#202124', surfaceAlt: '#292a2d', surfaceHover: '#35363a',
+                textPrimary: '#e8eaed', textSecondary: '#9aa0a6', border: '#3c4043'
+            }
+        };
+
+        // Trạng thái bộ nhớ
+        let sessions = [];
+        let prefs = {
+            displayName: '',
+            topic: '',
+            server: 'meet.ffmuc.net'
+        };
+        let themeConfig = {
+            preset: 'google',
+            accent: '#1a73e8',
+            bgStyle: 'none',
+            font: 'Inter'
+        };
+
+        // Trạng thái cuộc gọi & Green Room
+        let jitsiApi = null;
+        let currentRoomCode = '';
+        let intentionalLeave = false;
+        let callMicMuted = true;
+        let callCamMuted = true;
+        let handRaised = false;
+        let activeVbId = 'none';
+        let activeMeetingPanel = null;
+        let previewStream = null;
+        let previewMicEnabled = false;
+        let previewCamEnabled = false;
+        let pendingGeneratedRoom = '';
+        const loadedApiScripts = new Set();
+
+        // Đồng hồ đếm giờ chính xác theo timestamp (không bị sai lệch khi thu nhỏ tab)
+        let timerState = {
+            running: false,
+            startTimestamp: null,
+            accumulatedMs: 0,
+            intervalId: null
+        };
+
+        /* =========================================================================
+           TIỆN ÍCH CHUNG (TOAST, SAO CHÉP, FORMAT)
+           ========================================================================= */
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'pointer-events-auto bg-[#323639] text-[#e8eaed] px-4 py-3 rounded-lg shadow-xl text-xs sm:text-[13px] font-medium flex items-center justify-between gap-3 transition-all duration-200';
+            el.innerHTML = `<span>${escapeHTML(message)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(6px)';
+                setTimeout(() => el.remove(), 220);
+            }, 3400);
+        }
+
+        function copyTextSafe(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {
+                document.execCommand('copy');
+            } catch (err) {}
+            document.body.removeChild(ta);
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatDurationCompact(mins) {
+            if (!mins || mins <= 0) return '0p';
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            if (h === 0) return `${m}p`;
+            if (m === 0) return `${h}g`;
+            return `${h}g ${m}p`;
+        }
+
+        function generateMeetCode() {
+            const chars = 'abcdefghijkmnpqrstuvwxyz';
+            const seg = (len) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+            return `${seg(3)}-${seg(4)}-${seg(3)}`;
+        }
+
+        function buildShareableLink(roomCode) {
+            const cleanRoom = roomCode.trim();
+            try {
+                const url = new URL(window.location.href);
+                if (url.protocol === 'http:' || url.protocol === 'https:') {
+                    url.searchParams.set('room', cleanRoom);
+                    url.searchParams.set('server', prefs.server);
+                    return url.toString();
+                }
+            } catch (e) {}
+            return `https://${prefs.server}/CozyMeet_${cleanRoom.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+        }
+
+        /* =========================================================================
+           ĐỒNG HỒ THỰC TRÊN HEADER & STAGE
+           ========================================================================= */
+        function updateLiveClock() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const days = ['CN', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7'];
+            const dateStr = `${hh}:${mm} • ${days[now.getDay()]}, ${now.getDate()} thg ${now.getMonth() + 1}`;
+            const homeDt = document.getElementById('live-datetime');
+            if (homeDt) homeDt.textContent = dateStr;
+            const stageClock = document.getElementById('stage-clock');
+            if (stageClock) stageClock.textContent = `${hh}:${mm}`;
+        }
+
+        /* =========================================================================
+           GREEN ROOM (KIỂM TRA CAMERA TRƯỚC KHI VÀO PHÒNG)
+           ========================================================================= */
+        async function togglePreviewCam() {
+            const videoEl = document.getElementById('preview-video');
+            const placeholderEl = document.getElementById('preview-placeholder');
+            const btn = document.getElementById('btn-preview-cam');
+
+            if (previewCamEnabled) {
+                stopPreviewStream();
+                previewCamEnabled = false;
+                videoEl.classList.add('hidden');
+                placeholderEl.classList.remove('hidden');
+                btn.className = 'meet-ctrl is-danger';
+                btn.innerHTML = `<i data-lucide="video-off" class="w-5 h-5"></i>`;
+                lucide.createIcons();
+                return;
+            }
+
+            try {
+                previewStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                videoEl.srcObject = previewStream;
+                videoEl.classList.remove('hidden');
+                placeholderEl.classList.add('hidden');
+                previewCamEnabled = true;
+                btn.className = 'meet-ctrl';
+                btn.innerHTML = `<i data-lucide="video" class="w-5 h-5"></i>`;
+                lucide.createIcons();
+            } catch (err) {
+                showToast('Trình duyệt chưa cấp quyền máy ảnh hoặc thiết bị không có camera.');
+            }
+        }
+
+        function stopPreviewStream() {
+            if (previewStream) {
+                previewStream.getTracks().forEach(t => t.stop());
+                previewStream = null;
+            }
+            const videoEl = document.getElementById('preview-video');
+            if (videoEl) {
+                videoEl.srcObject = null;
+                videoEl.classList.add('hidden');
+            }
+            const placeholderEl = document.getElementById('preview-placeholder');
+            if (placeholderEl) placeholderEl.classList.remove('hidden');
+        }
+
+        function togglePreviewMic() {
+            previewMicEnabled = !previewMicEnabled;
+            const btn = document.getElementById('btn-preview-mic');
+            btn.className = previewMicEnabled ? 'meet-ctrl' : 'meet-ctrl is-danger';
+            btn.innerHTML = previewMicEnabled
+                ? `<i data-lucide="mic" class="w-5 h-5"></i>`
+                : `<i data-lucide="mic-off" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        }
+
+        function updatePreviewAvatar() {
+            const name = (prefs.displayName || '').trim();
+            const initial = name ? name.charAt(0).toUpperCase() : 'B';
+            const el = document.getElementById('preview-avatar');
+            if (el) el.textContent = initial;
+        }
+
+        /* =========================================================================
+           MENU TẠO PHÒNG & NHẬP MÃ PHÒNG
+           ========================================================================= */
+        function toggleNewMeetingMenu() {
+            document.getElementById('new-meeting-menu').classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('new-meeting-menu');
+            const btn = document.getElementById('btn-new-meeting');
+            if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function onRoomInputChange() {
+            const val = document.getElementById('room-input').value.trim();
+            document.getElementById('btn-join-inline').disabled = val.length === 0;
+        }
+
+        function createMeetingLinkLater() {
+            document.getElementById('new-meeting-menu').classList.add('hidden');
+            pendingGeneratedRoom = generateMeetCode();
+            document.getElementById('room-input').value = pendingGeneratedRoom;
+            onRoomInputChange();
+            const link = buildShareableLink(pendingGeneratedRoom);
+            document.getElementById('generated-link-text').textContent = link;
+            const modal = document.getElementById('link-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLinkModal() {
+            const modal = document.getElementById('link-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyGeneratedLink() {
+            const link = document.getElementById('generated-link-text').textContent;
+            copyTextSafe(`Mời bạn vào phòng học nhóm CozyMeet:\n• Mã phòng: ${pendingGeneratedRoom}\n• Đường liên kết: ${link}`);
+            showToast('Đã sao chép thông tin mời vào bộ nhớ tạm.');
+        }
+
+        function joinGeneratedRoomNow() {
+            closeLinkModal();
+            joinMeetingRoom(pendingGeneratedRoom);
+        }
+
+        function startInstantMeeting() {
+            document.getElementById('new-meeting-menu').classList.add('hidden');
+            const code = generateMeetCode();
+            document.getElementById('room-input').value = code;
+            onRoomInputChange();
+            joinMeetingRoom(code);
+        }
+
+        function joinRoomFromInput() {
+            let raw = document.getElementById('room-input').value.trim();
+            if (!raw) return;
+            // Nếu người dùng dán cả đường link, tự trích xuất mã phòng
+            try {
+                if (raw.startsWith('http://') || raw.startsWith('https://')) {
+                    const u = new URL(raw);
+                    const paramRoom = u.searchParams.get('room');
+                    if (paramRoom) {
+                        raw = paramRoom;
+                    } else {
+                        const segs = u.pathname.split('/').filter(Boolean);
+                        if (segs.length) raw = segs[segs.length - 1].replace(/^CozyMeet_/, '');
+                    }
+                    const paramServer = u.searchParams.get('server');
+                    if (paramServer) {
+                        prefs.server = paramServer;
+                        saveUserPrefs();
+                        updateServerLabels();
+                    }
+                }
+            } catch (e) {}
+            document.getElementById('room-input').value = raw;
+            joinMeetingRoom(raw);
+        }
+
+        /* =========================================================================
+           NẠP ĐỘNG JITSI EXTERNAL API THEO TỪNG MÁY CHỦ + FALLBACK IFRAME AN TOÀN
+           ========================================================================= */
+        function loadJitsiApiScript(domain) {
+            return new Promise((resolve, reject) => {
+                if (loadedApiScripts.has(domain) && typeof window.JitsiMeetExternalAPI === 'function') {
+                    resolve();
+                    return;
+                }
+                const script = document.createElement('script');
+                script.src = `https://${domain}/external_api.js`;
+                script.async = true;
+                const timer = setTimeout(() => {
+                    script.remove();
+                    reject(new Error('timeout'));
+                }, 6500);
+                script.onload = () => {
+                    clearTimeout(timer);
+                    loadedApiScripts.add(domain);
+                    resolve();
+                };
+                script.onerror = () => {
+                    clearTimeout(timer);
+                    reject(new Error('load_error'));
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        async function joinMeetingRoom(roomCode) {
+            // Tắt camera xem trước để nhường quyền camera cho cuộc gọi
+            stopPreviewStream();
+            closeGlobalDrawer();
+
+            currentRoomCode = roomCode.trim();
+            intentionalLeave = false;
+            const domain = prefs.server || 'meet.ffmuc.net';
+            const cleanRoomSlug = 'CozyMeet_' + currentRoomCode.replace(/[^a-zA-Z0-9_-]/g, '');
+
+            // Chuyển sang giao diện phòng họp toàn màn hình kiểu Google Meet
+            document.getElementById('home-view').classList.add('hidden');
+            document.getElementById('meeting-view').classList.remove('hidden');
+            document.getElementById('reconnect-overlay').classList.add('hidden');
+            document.getElementById('meeting-loading').classList.remove('hidden');
+            document.getElementById('meeting-loading-server').textContent = `Đang kết nối tới ${domain}...`;
+            document.getElementById('stage-room-code').textContent = currentRoomCode;
+
+            const mount = document.getElementById('jitsi-mount');
+            mount.classList.add('hidden');
+            mount.innerHTML = '';
+
+            if (jitsiApi) {
+                try { jitsiApi.dispose(); } catch (e) {}
+                jitsiApi = null;
+            }
+
+            // Bắt đầu đếm giờ họp ngay
+            callMicMuted = !previewMicEnabled;
+            callCamMuted = !previewCamEnabled;
+            handRaised = false;
+            syncCallControlButtons();
+            startStopwatch();
+
+            try {
+                await loadJitsiApiScript(domain);
+
+                if (typeof window.JitsiMeetExternalAPI !== 'function') {
+                    throw new Error('api_missing');
+                }
+
+                mount.classList.remove('hidden');
+                document.getElementById('meeting-loading').classList.add('hidden');
+
+                jitsiApi = new window.JitsiMeetExternalAPI(domain, {
+                    roomName: cleanRoomSlug,
+                    width: '100%',
+                    height: '100%',
+                    parentNode: mount,
+                    lang: 'vi',
+                    userInfo: {
+                        displayName: prefs.displayName.trim() || 'Thành viên CozyMeet'
+                    },
+                    configOverwrite: {
+                        startWithAudioMuted: callMicMuted,
+                        startWithVideoMuted: callCamMuted,
+                        prejoinPageEnabled: false,
+                        disableDeepLinking: true,
+                        enableWelcomePage: false,
+                        disableThirdPartyRequests: false,
+                        virtualBackgrounds: VIRTUAL_BG_PRESETS.map(p => p.url)
+                    },
+                    interfaceConfigOverwrite: {
+                        SHOW_JITSI_WATERMARK: false,
+                        SHOW_WATERMARK_FOR_GUESTS: false,
+                        DEFAULT_BACKGROUND: '#202124',
+                        TOOLBAR_BUTTONS: [
+                            'microphone', 'camera', 'desktop', 'fullscreen',
+                            'chat', 'raisehand', 'tileview', 'select-background', 'settings'
+                        ]
+                    }
+                });
+
+                jitsiApi.addEventListeners({
+                    audioMuteStatusChanged: (e) => {
+                        callMicMuted = e.muted;
+                        syncCallControlButtons();
+                    },
+                    videoMuteStatusChanged: (e) => {
+                        callCamMuted = e.muted;
+                        syncCallControlButtons();
+                    },
+                    raiseHandUpdated: (e) => {
+                        if (e && typeof e.handRaised !== 'undefined') {
+                            handRaised = Boolean(e.handRaised);
+                            syncCallControlButtons();
+                        }
+                    },
+                    readyToClose: () => {
+                        handleUnexpectedOrRemoteClose();
+                    }
+                });
+
+                if (domain === 'meet.jit.si') {
+                    showToast('Lưu ý: Máy chủ meet.jit.si có giới hạn 5 phút khi nhúng. Khuyên dùng meet.ffmuc.net.');
+                } else {
+                    showToast(`Đã vào phòng "${currentRoomCode}" trên ${domain}`);
+                }
+            } catch (err) {
+                // Fallback sang nhúng iframe trực tiếp nếu trình duyệt/mạng chặn script external_api.js
+                mount.classList.remove('hidden');
+                document.getElementById('meeting-loading').classList.add('hidden');
+                const hashCfg = `#config.prejoinPageEnabled=false&config.startWithAudioMuted=${callMicMuted}&config.startWithVideoMuted=${callCamMuted}&config.disableDeepLinking=true`;
+                mount.innerHTML = `<iframe src="https://${domain}/${cleanRoomSlug}${hashCfg}" allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write" class="w-full h-full border-0"></iframe>`;
+                showToast(`Đã mở phòng qua chế độ tương thích trên ${domain}.`);
+            }
+        }
+
+        /* =========================================================================
+           XỬ LÝ NGẮT KẾT NỐI ĐỘT NGỘT (TRÁNH MẤT GIỜ HỌP & HỖ TRỢ KẾT NỐI LẠI)
+           ========================================================================= */
+        function handleUnexpectedOrRemoteClose() {
+            if (intentionalLeave) return;
+
+            pauseStopwatch();
+            const savedMins = autoSaveIfValid();
+
+            if (jitsiApi) {
+                try { jitsiApi.dispose(); } catch (e) {}
+                jitsiApi = null;
+            }
+
+            const reasonEl = document.getElementById('reconnect-reason');
+            if (prefs.server === 'meet.jit.si') {
+                reasonEl.textContent = `Máy chủ công cộng meet.jit.si tự động ngắt cuộc gọi nhúng sau 5 phút.${savedMins ? ` Hệ thống đã tự lưu ${formatDurationCompact(savedMins)} vào thống kê.` : ''} Hãy đổi sang máy chủ meet.ffmuc.net để họp không giới hạn.`;
+            } else {
+                reasonEl.textContent = `Kết nối tới máy chủ ${prefs.server} vừa bị gián đoạn.${savedMins ? ` Hệ thống đã tự động lưu ${formatDurationCompact(savedMins)} vào thống kê.` : ''} Bạn có thể bấm Kết nối lại ngay.`;
+            }
+            document.getElementById('reconnect-overlay').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function reconnectCurrentRoom() {
+            if (currentRoomCode) {
+                joinMeetingRoom(currentRoomCode);
+            }
+        }
+
+        function endAndSaveMeeting() {
+            intentionalLeave = true;
+            pauseStopwatch();
+            const savedMins = autoSaveIfValid();
+            resetStopwatch();
+
+            if (jitsiApi) {
+                try { jitsiApi.dispose(); } catch (e) {}
+                jitsiApi = null;
+            }
+
+            exitMeetingViewOnly();
+
+            if (savedMins > 0) {
+                showToast(`Đã rời phòng và lưu ${formatDurationCompact(savedMins)} vào thống kê.`);
+            } else {
+                showToast('Đã rời khỏi cuộc gọi.');
+            }
+        }
+
+        function exitMeetingViewOnly() {
+            closeMeetingSidePanel();
+            document.getElementById('jitsi-mount').innerHTML = '';
+            document.getElementById('meeting-view').classList.add('hidden');
+            document.getElementById('home-view').classList.remove('hidden');
+            renderAllStats();
+            lucide.createIcons();
+        }
+
+        /* =========================================================================
+           ĐIỀU KHIỂN TRONG CUỘC GỌI (MIC, CAM, CHIA SẺ MÀN HÌNH, PHÔNG NỀN)
+           ========================================================================= */
+        function toggleCallMic() {
+            if (jitsiApi) {
+                jitsiApi.executeCommand('toggleAudio');
+            } else {
+                showToast('Hãy bấm biểu tượng Micro trực tiếp trong khung video.');
+            }
+        }
+
+        function toggleCallCam() {
+            if (jitsiApi) {
+                jitsiApi.executeCommand('toggleVideo');
+            } else {
+                showToast('Hãy bấm biểu tượng Camera trực tiếp trong khung video.');
+            }
+        }
+
+        function toggleCallScreenShare() {
+            if (jitsiApi) {
+                jitsiApi.executeCommand('toggleShareScreen');
+            } else {
+                showToast('Hãy bấm nút chia sẻ màn hình ngay trên thanh công cụ video.');
+            }
+        }
+
+        function toggleCallChat() {
+            if (jitsiApi) {
+                jitsiApi.executeCommand('toggleChat');
+            } else {
+                showToast('Hãy bấm biểu tượng Chat ngay trong khung video.');
+            }
+        }
+
+        function toggleCallRaiseHand() {
+            if (jitsiApi) {
+                jitsiApi.executeCommand('toggleRaiseHand');
+                handRaised = !handRaised;
+                syncCallControlButtons();
+            }
+        }
+
+        function syncCallControlButtons() {
+            const micBtn = document.getElementById('ctrl-mic');
+            const camBtn = document.getElementById('ctrl-cam');
+            const handBtn = document.getElementById('ctrl-hand');
+
+            if (micBtn) {
+                micBtn.className = callMicMuted ? 'meet-ctrl is-danger' : 'meet-ctrl';
+                micBtn.innerHTML = callMicMuted
+                    ? `<i data-lucide="mic-off" class="w-5 h-5"></i>`
+                    : `<i data-lucide="mic" class="w-5 h-5"></i>`;
+            }
+            if (camBtn) {
+                camBtn.className = callCamMuted ? 'meet-ctrl is-danger' : 'meet-ctrl';
+                camBtn.innerHTML = callCamMuted
+                    ? `<i data-lucide="video-off" class="w-5 h-5"></i>`
+                    : `<i data-lucide="video" class="w-5 h-5"></i>`;
+            }
+            if (handBtn) {
+                handBtn.className = handRaised ? 'meet-ctrl is-active hidden md:inline-flex' : 'meet-ctrl hidden md:inline-flex';
+            }
+            lucide.createIcons();
+        }
+
+        function copyInviteLink() {
+            if (!currentRoomCode) return;
+            const link = buildShareableLink(currentRoomCode);
+            copyTextSafe(`Mời bạn vào phòng học nhóm CozyMeet:\n• Mã phòng: ${currentRoomCode}\n• Link tham gia: ${link}`);
+            showToast(`Đã sao chép đường liên kết phòng "${currentRoomCode}".`);
+        }
+
+        /* =========================================================================
+           PHÔNG NỀN ẢO (VIRTUAL BACKGROUND)
+           ========================================================================= */
+        function applyVirtualBackground(mode, idOrUrl) {
+            if (!jitsiApi) {
+                showToast('Đang chạy ở chế độ khung nhúng trực tiếp. Hãy bấm biểu tượng "Nền ảo" bên trong khung video.');
+                return;
+            }
+            try {
+                if (mode === 'none') {
+                    jitsiApi.executeCommand('setVirtualBackground', false);
+                    activeVbId = 'none';
+                    showToast('Đã tắt hiệu ứng phông nền.');
+                } else if (mode === 'blur-light') {
+                    jitsiApi.executeCommand('setVirtualBackground', true, { backgroundType: 'blur', blurValue: 8 });
+                    activeVbId = 'blur-light';
+                    showToast('Đã bật làm mờ nhẹ phông nền.');
+                } else if (mode === 'blur-strong') {
+                    jitsiApi.executeCommand('setVirtualBackground', true, { backgroundType: 'blur', blurValue: 24 });
+                    activeVbId = 'blur-strong';
+                    showToast('Đã bật làm mờ mạnh phông nền.');
+                } else if (mode === 'image') {
+                    const preset = VIRTUAL_BG_PRESETS.find(p => p.id === idOrUrl);
+                    const url = preset ? preset.url : idOrUrl;
+                    jitsiApi.executeCommand('setVirtualBackground', true, { backgroundType: 'image', virtualSource: url });
+                    activeVbId = preset ? preset.id : 'custom';
+                    showToast('Đã áp dụng ảnh phông nền ảo.');
+                }
+                if (activeMeetingPanel === 'vb') renderMeetingSidePanelContent('vb');
+            } catch (err) {
+                showToast('Hãy mở menu Hiệu ứng (⋮ → Chọn nền ảo) ngay bên trong khung video.');
+            }
+        }
+
+        function applyCustomVbUrl() {
+            const input = document.getElementById('vb-url-input');
+            const url = input ? input.value.trim() : '';
+            if (!url) {
+                showToast('Vui lòng nhập đường dẫn hình ảnh hợp lệ.');
+                return;
+            }
+            applyVirtualBackground('image', url);
+        }
+
+        function handleUploadVbFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                applyVirtualBackground('image', ev.target.result);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* =========================================================================
+           ĐỒNG HỒ ĐẾM GIỜ HỌP CHÍNH XÁC THEO TIMESTAMP
+           ========================================================================= */
+        function getElapsedSeconds() {
+            let totalMs = timerState.accumulatedMs;
+            if (timerState.running && timerState.startTimestamp) {
+                totalMs += (Date.now() - timerState.startTimestamp);
+            }
+            return Math.floor(totalMs / 1000);
+        }
+
+        function startStopwatch() {
+            if (timerState.running) return;
+            timerState.running = true;
+            timerState.startTimestamp = Date.now();
+            persistActiveTimer();
+            updateTimerDisplay();
+            clearInterval(timerState.intervalId);
+            timerState.intervalId = setInterval(updateTimerDisplay, 1000);
+        }
+
+        function pauseStopwatch() {
+            if (!timerState.running) return;
+            timerState.accumulatedMs += (Date.now() - timerState.startTimestamp);
+            timerState.startTimestamp = null;
+            timerState.running = false;
+            clearInterval(timerState.intervalId);
+            persistActiveTimer();
+            updateTimerDisplay();
+        }
+
+        function toggleStopwatch() {
+            timerState.running ? pauseStopwatch() : startStopwatch();
+        }
+
+        function resetStopwatch() {
+            clearInterval(timerState.intervalId);
+            timerState.running = false;
+            timerState.startTimestamp = null;
+            timerState.accumulatedMs = 0;
+            localStorage.removeItem(STORAGE_KEYS.ACTIVE_TIMER);
+            updateTimerDisplay();
+        }
+
+        function persistActiveTimer() {
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_TIMER, JSON.stringify({
+                running: timerState.running,
+                startTimestamp: timerState.startTimestamp,
+                accumulatedMs: timerState.accumulatedMs,
+                room: currentRoomCode
+            }));
+        }
+
+        function updateTimerDisplay() {
+            const secs = getElapsedSeconds();
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            const text = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+            const stageText = document.getElementById('stage-timer-text');
+            if (stageText) stageText.textContent = text;
+            const stageDot = document.getElementById('stage-timer-dot');
+            if (stageDot) {
+                stageDot.className = timerState.running
+                    ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse'
+                    : 'w-2 h-2 rounded-full bg-amber-400';
+            }
+            const panelClock = document.getElementById('panel-live-timer');
+            if (panelClock) panelClock.textContent = text;
+        }
+
+        function autoSaveIfValid() {
+            const mins = Math.round(getElapsedSeconds() / 60);
+            if (mins >= 1) {
+                addSession(currentRoomCode || 'Họp nhóm', prefs.topic.trim(), mins, getTodayStr());
+                resetStopwatch();
+                return mins;
+            }
+            return 0;
+        }
+
+        function manualSaveCurrentTimer() {
+            const mins = Math.round(getElapsedSeconds() / 60);
+            if (mins < 1) {
+                showToast('Cần họp tối thiểu 1 phút mới có thể lưu.');
+                return;
+            }
+            addSession(currentRoomCode || 'Họp nhóm', prefs.topic.trim(), mins, getTodayStr());
+            resetStopwatch();
+            if (!document.getElementById('meeting-view').classList.contains('hidden')) {
+                startStopwatch();
+            }
+            showToast(`Đã lưu ${formatDurationCompact(mins)} vào lịch sử giờ họp.`);
+            refreshOpenPanels();
+        }
+
+        /* =========================================================================
+           THỐNG KÊ, BIỂU ĐỒ CỘT T2-CN & LỊCH SỬ BUỔI HỌP
+           ========================================================================= */
+        function addSession(room, topic, minutes, dateStr) {
+            sessions.unshift({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                room: room || 'Họp nhóm',
+                topic: topic || '',
+                minutes: parseInt(minutes, 10),
+                date: dateStr
+            });
+            localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+            renderAllStats();
+        }
+
+        function deleteSession(id) {
+            sessions = sessions.filter(s => s.id !== id);
+            localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+            renderAllStats();
+            refreshOpenPanels();
+            showToast('Đã xóa bản ghi buổi họp.');
+        }
+
+        function computeStats() {
+            const todayStr = getTodayStr();
+            const monthPrefix = todayStr.slice(0, 7);
+            const now = new Date();
+            const day = now.getDay();
+            const diffMon = day === 0 ? -6 : 1 - day;
+            const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffMon, 0, 0, 0, 0);
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+            sunday.setHours(23, 59, 59, 999);
+
+            let todayM = 0, weekM = 0, monthM = 0;
+            const weekDays = [0, 0, 0, 0, 0, 0, 0];
+
+            sessions.forEach(s => {
+                if (s.date === todayStr) todayM += s.minutes;
+                if (s.date.startsWith(monthPrefix)) monthM += s.minutes;
+                const [y, m, d] = s.date.split('-').map(Number);
+                const dt = new Date(y, m - 1, d, 12, 0, 0);
+                if (dt >= monday && dt <= sunday) {
+                    weekM += s.minutes;
+                    const idx = dt.getDay() === 0 ? 6 : dt.getDay() - 1;
+                    weekDays[idx] += s.minutes;
+                }
+            });
+
+            return { todayM, weekM, monthM, weekDays };
+        }
+
+        function renderAllStats() {
+            const { todayM, weekM, monthM } = computeStats();
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('home-today-badge', formatDurationCompact(todayM));
+            setTxt('summary-today', formatDurationCompact(todayM));
+            setTxt('summary-week', formatDurationCompact(weekM));
+            setTxt('summary-month', formatDurationCompact(monthM));
+        }
+
+        function buildStatsPanelHTML() {
+            const { todayM, weekM, monthM, weekDays } = computeStats();
+            const labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+            const maxVal = Math.max(...weekDays, 60);
+            const todayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+            const inMeeting = !document.getElementById('meeting-view').classList.contains('hidden');
+
+            const barsHTML = weekDays.map((mins, i) => {
+                const pct = mins === 0 ? 6 : Math.max(10, Math.round((mins / maxVal) * 100));
+                const isToday = i === todayIdx;
+                const detail = formatDurationCompact(mins);
+                return `
+                    <div class="flex-1 flex flex-col items-center h-full justify-end group" title="${labels[i]}: ${detail}">
+                        <span class="text-[10px] m-text-secondary mb-1 font-medium tabular-nums">${mins > 0 ? detail : ''}</span>
+                        <div class="w-full max-w-[22px] rounded-t transition-all duration-300"
+                             style="height:${pct}%; background-color:${isToday ? 'var(--accent)' : 'var(--accent-soft)'};"></div>
+                        <span class="text-[11px] mt-1.5 ${isToday ? 'font-semibold text-[var(--accent-text)]' : 'm-text-secondary'}">${labels[i]}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const historyHTML = sessions.length === 0
+                ? `<p class="text-center text-xs m-text-secondary py-6">Chưa có buổi họp nào được ghi nhận.</p>`
+                : sessions.map(s => `
+                    <div class="px-3 py-2.5 rounded-lg border m-border flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 text-xs">
+                                <span class="font-semibold m-text-primary truncate">${escapeHTML(s.room)}</span>
+                                <span class="m-text-secondary">·</span>
+                                <span class="font-semibold text-[var(--accent-text)] shrink-0">${formatDurationCompact(s.minutes)}</span>
+                            </div>
+                            <p class="text-[11px] m-text-secondary truncate mt-0.5">
+                                ${s.topic ? `${escapeHTML(s.topic)} · ` : ''}${s.date}
+                            </p>
+                        </div>
+                        <button onclick="deleteSession(${s.id})" title="Xóa" class="btn-icon p-1.5 rounded-md shrink-0">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `).join('');
+
+            return `
+                <div class="space-y-5">
+                    ${inMeeting ? `
+                        <div class="m-surface-alt border rounded-lg p-3.5 flex items-center justify-between gap-3">
+                            <div>
+                                <p class="text-[11px] m-text-secondary font-medium">Phiên họp đang chạy</p>
+                                <p id="panel-live-timer" class="text-xl font-semibold m-text-primary tabular-nums mt-0.5">${document.getElementById('stage-timer-text').textContent}</p>
+                            </div>
+                            <button onclick="manualSaveCurrentTimer()" class="btn-accent-soft px-3 py-1.5 rounded-md text-xs font-semibold">
+                                Lưu mốc giờ
+                            </button>
+                        </div>
+                    ` : ''}
+
+                    <!-- 3 chỉ số tổng hợp -->
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="m-surface-alt border rounded-lg p-3">
+                            <p class="text-[11px] m-text-secondary">Hôm nay</p>
+                            <p class="text-base font-semibold text-[var(--accent-text)] mt-0.5 tabular-nums">${formatDurationCompact(todayM)}</p>
+                        </div>
+                        <div class="m-surface-alt border rounded-lg p-3">
+                            <p class="text-[11px] m-text-secondary">Tuần này</p>
+                            <p class="text-base font-semibold m-text-primary mt-0.5 tabular-nums">${formatDurationCompact(weekM)}</p>
+                        </div>
+                        <div class="m-surface-alt border rounded-lg p-3">
+                            <p class="text-[11px] m-text-secondary">Tháng này</p>
+                            <p class="text-base font-semibold m-text-primary mt-0.5 tabular-nums">${formatDurationCompact(monthM)}</p>
+                        </div>
+                    </div>
+
+                    <!-- Biểu đồ cột T2 - CN -->
+                    <div class="border m-border rounded-lg p-3.5">
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="font-medium m-text-primary">Biểu đồ trong tuần</span>
+                            <span class="m-text-secondary">${(weekM / 60).toFixed(1)} giờ</span>
+                        </div>
+                        <div class="h-32 flex items-end justify-between gap-1.5 pt-4">
+                            ${barsHTML}
+                        </div>
+                    </div>
+
+                    <!-- Lịch sử buổi họp -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="text-xs font-semibold m-text-primary">Lịch sử buổi họp (${sessions.length})</span>
+                            <button onclick="openManualModal()" class="text-xs font-medium text-[var(--accent-text)] hover:underline inline-flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Thêm thủ công
+                            </button>
+                        </div>
+                        <div class="space-y-2">
+                            ${historyHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildVirtualBgPanelHTML() {
+            const presetsHTML = VIRTUAL_BG_PRESETS.map(p => `
+                <button onclick="applyVirtualBackground('image', '${p.id}')" class="relative rounded-lg overflow-hidden aspect-video border m-border group text-left ${activeVbId === p.id ? 'vb-selected' : ''}">
+                    <img src="${p.url}" alt="${p.label}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex items-end p-2">
+                        <span class="text-[11px] font-medium text-white">${p.label}</span>
+                    </div>
+                </button>
+            `).join('');
+
+            return `
+                <div class="space-y-5 text-xs">
+                    <div>
+                        <p class="font-semibold m-text-primary mb-2.5">Không có hiệu ứng & Làm mờ</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="applyVirtualBackground('none')" class="p-2.5 rounded-lg border m-border m-surface-alt flex flex-col items-center gap-1.5 hover:border-[var(--accent)] ${activeVbId === 'none' ? 'vb-selected' : ''}">
+                                <i data-lucide="ban" class="w-4 h-4 m-text-secondary"></i>
+                                <span class="font-medium">Tắt nền</span>
+                            </button>
+                            <button onclick="applyVirtualBackground('blur-light')" class="p-2.5 rounded-lg border m-border m-surface-alt flex flex-col items-center gap-1.5 hover:border-[var(--accent)] ${activeVbId === 'blur-light' ? 'vb-selected' : ''}">
+                                <i data-lucide="droplet" class="w-4 h-4 text-[var(--accent-text)]"></i>
+                                <span class="font-medium">Mờ nhẹ</span>
+                            </button>
+                            <button onclick="applyVirtualBackground('blur-strong')" class="p-2.5 rounded-lg border m-border m-surface-alt flex flex-col items-center gap-1.5 hover:border-[var(--accent)] ${activeVbId === 'blur-strong' ? 'vb-selected' : ''}">
+                                <i data-lucide="cloud-fog" class="w-4 h-4 text-[var(--accent-text)]"></i>
+                                <span class="font-medium">Mờ mạnh</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="font-semibold m-text-primary mb-2.5">Phông nền có sẵn</p>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            ${presetsHTML}
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t m-border space-y-2.5">
+                        <p class="font-semibold m-text-primary">Ảnh cá nhân hóa</p>
+                        <div class="flex gap-2">
+                            <input type="url" id="vb-url-input" placeholder="Dán URL hình ảnh..." class="flex-1 h-9 px-3 rounded-md border m-border bg-transparent text-xs focus:outline-none focus:border-[var(--accent)]">
+                            <button onclick="applyCustomVbUrl()" class="btn-accent px-3 rounded-md text-xs font-medium shrink-0">Áp dụng</button>
+                        </div>
+                        <label class="w-full h-9 rounded-md border m-border m-surface-alt hover:border-[var(--accent)] flex items-center justify-center gap-2 font-medium cursor-pointer transition">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>Tải ảnh từ máy tính</span>
+                            <input type="file" accept="image/*" onchange="handleUploadVbFile(event)" class="hidden">
+                        </label>
+                    </div>
+
+                    <p class="text-[11px] m-text-secondary leading-relaxed">
+                        Mẹo: Bật Camera để xem hiệu ứng. Nếu trình duyệt hạn chế lệnh API bên ngoài, bạn có thể bấm nút <strong>Chọn nền ảo</strong> ngay trên thanh công cụ bên trong khung video.
+                    </p>
+                </div>
+            `;
+        }
+
+        function buildMeetingInfoPanelHTML() {
+            const shareLink = buildShareableLink(currentRoomCode);
+            const directUrl = `https://${prefs.server}/CozyMeet_${currentRoomCode.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+            return `
+                <div class="space-y-4 text-xs">
+                    <div class="space-y-1.5">
+                        <p class="font-semibold m-text-primary">Thông tin tham gia</p>
+                        <p class="m-text-secondary break-all m-surface-alt border rounded-lg p-3 select-all">${escapeHTML(shareLink)}</p>
+                        <button onclick="copyInviteLink()" class="btn-accent-soft w-full h-9 rounded-md font-medium inline-flex items-center justify-center gap-2">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Sao chép thông tin tham gia
+                        </button>
+                    </div>
+
+                    <div class="pt-3 border-t m-border space-y-2">
+                        <p class="font-semibold m-text-primary">Chủ đề buổi họp này</p>
+                        <input type="text" value="${escapeHTML(prefs.topic)}" oninput="prefs.topic=this.value; document.getElementById('meeting-topic-input').value=this.value; saveUserPrefs();"
+                            placeholder="Nhập ghi chú chủ đề..." class="w-full h-9 px-3 rounded-md border m-border bg-transparent focus:outline-none focus:border-[var(--accent)]">
+                    </div>
+
+                    <div class="pt-3 border-t m-border space-y-2">
+                        <p class="font-semibold m-text-primary">Kết nối máy chủ</p>
+                        <p class="m-text-secondary">Đang sử dụng: <strong class="m-text-primary">${escapeHTML(prefs.server)}</strong></p>
+                        <div class="flex gap-2">
+                            <button onclick="openSidePanel('server')" class="flex-1 h-9 rounded-md border m-border font-medium hover:bg-black/5">Đổi máy chủ</button>
+                            <a href="${directUrl}" target="_blank" rel="noopener" class="flex-1 h-9 rounded-md border m-border font-medium hover:bg-black/5 inline-flex items-center justify-center gap-1.5">
+                                <span>Mở tab riêng</span>
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildThemePanelHTML() {
+            const presetButtons = Object.entries(THEME_PRESETS).map(([key, t]) => `
+                <button onclick="applyThemePreset('${key}')" class="w-full px-3 py-2.5 rounded-lg border ${themeConfig.preset === key ? 'border-[var(--accent)] btn-accent-soft' : 'm-border hover:bg-black/[0.03]'} flex items-center justify-between text-xs font-medium transition">
+                    <span class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded-full border border-black/10" style="background:${t.swatch}"></span>
+                        <span>${t.label}</span>
+                    </span>
+                    ${themeConfig.preset === key ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+                </button>
+            `).join('');
+
+            return `
+                <div class="space-y-6 text-xs">
+                    <div>
+                        <p class="font-semibold m-text-primary mb-2.5">Bảng màu giao diện</p>
+                        <div class="space-y-2">${presetButtons}</div>
+                    </div>
+
+                    <div>
+                        <p class="font-semibold m-text-primary mb-2">Màu nhấn tùy chỉnh</p>
+                        <div class="flex items-center gap-3">
+                            <input type="color" value="${themeConfig.accent}" oninput="applyCustomAccent(this.value)" class="w-10 h-10 rounded-md border m-border cursor-pointer bg-transparent">
+                            <span class="m-text-secondary">Chọn mã màu chủ đạo riêng cho nút bấm và biểu đồ</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="font-semibold m-text-primary mb-2">Nền màn hình chính</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="applyBgStyle('none')" class="h-9 rounded-md border ${themeConfig.bgStyle === 'none' ? 'border-[var(--accent)] btn-accent-soft' : 'm-border'} font-medium">Trơn tiêu chuẩn</button>
+                            <button onclick="applyBgStyle('bg-lofi-mist')" class="h-9 rounded-md border ${themeConfig.bgStyle === 'bg-lofi-mist' ? 'border-[var(--accent)] btn-accent-soft' : 'm-border'} font-medium">Sương mờ nhẹ</button>
+                            <button onclick="applyBgStyle('bg-lofi-sage')" class="h-9 rounded-md border ${themeConfig.bgStyle === 'bg-lofi-sage' ? 'border-[var(--accent)] btn-accent-soft' : 'm-border'} font-medium">Matcha dịu mắt</button>
+                            <button onclick="applyBgStyle('bg-lofi-warm')" class="h-9 rounded-md border ${themeConfig.bgStyle === 'bg-lofi-warm' ? 'border-[var(--accent)] btn-accent-soft' : 'm-border'} font-medium">Cà phê ấm</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="font-semibold m-text-primary mb-2">Phông chữ</p>
+                        <select onchange="applyFont(this.value)" class="w-full h-10 px-3 rounded-md border m-border bg-transparent m-text-primary text-xs font-medium focus:outline-none">
+                            <option value="Inter" ${themeConfig.font === 'Inter' ? 'selected' : ''}>Inter (Chuẩn Google / Tối giản)</option>
+                            <option value="Be Vietnam Pro" ${themeConfig.font === 'Be Vietnam Pro' ? 'selected' : ''}>Be Vietnam Pro (Sắc nét tiếng Việt)</option>
+                            <option value="Plus Jakarta Sans" ${themeConfig.font === 'Plus Jakarta Sans' ? 'selected' : ''}>Plus Jakarta Sans (Hiện đại)</option>
+                            <option value="Quicksand" ${themeConfig.font === 'Quicksand' ? 'selected' : ''}>Quicksand (Mềm mại, dễ thương)</option>
+                        </select>
+                    </div>
+
+                    <div class="pt-4 border-t m-border space-y-2.5">
+                        <p class="font-semibold m-text-primary">Sao lưu dữ liệu (localStorage)</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="exportDataJSON()" class="h-9 rounded-md border m-border font-medium hover:bg-black/5 inline-flex items-center justify-center gap-1.5">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Xuất JSON
+                            </button>
+                            <label class="h-9 rounded-md border m-border font-medium hover:bg-black/5 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Nhập JSON
+                                <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildServerPanelHTML() {
+            const listHTML = JITSI_SERVERS.map(srv => {
+                const isSelected = prefs.server === srv.domain;
+                return `
+                    <button onclick="selectServer('${srv.domain}')" class="w-full text-left p-3.5 rounded-lg border ${isSelected ? 'border-[var(--accent)] btn-accent-soft' : 'm-border hover:bg-black/[0.02]'} transition space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-xs m-text-primary">${srv.domain}</span>
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full ${srv.domain === 'meet.jit.si' ? 'bg-amber-500/15 text-amber-700' : 'bg-emerald-500/15 text-emerald-700'}">${srv.badge}</span>
+                        </div>
+                        <p class="text-[11px] m-text-secondary leading-relaxed">${srv.desc}</p>
+                    </button>
+                `;
+            }).join('');
+
+            return `
+                <div class="space-y-5 text-xs">
+                    <div class="p-3.5 rounded-lg m-surface-alt border leading-relaxed m-text-secondary">
+                        <strong class="m-text-primary block mb-1">Tại sao trước đây họp hay bị tự tắt?</strong>
+                        Máy chủ mặc định <code>meet.jit.si</code> áp dụng chính sách <strong>tự ngắt sau 5 phút</strong> đối với mọi trang web nhúng iframe. Chuyển sang máy chủ cộng đồng như <strong>meet.ffmuc.net</strong> giúp bạn họp miễn phí nhiều giờ liên tục mà không bị ngắt.
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <p class="font-semibold m-text-primary">Chọn máy chủ cuộc gọi</p>
+                        ${listHTML}
+                    </div>
+
+                    <div class="pt-3 border-t m-border space-y-2">
+                        <p class="font-semibold m-text-primary">Hoặc nhập tên miền Jitsi riêng</p>
+                        <div class="flex gap-2">
+                            <input type="text" id="custom-server-input" placeholder="VD: meet.tenmien.com" class="flex-1 h-9 px-3 rounded-md border m-border bg-transparent text-xs focus:outline-none focus:border-[var(--accent)]">
+                            <button onclick="applyCustomServer()" class="btn-accent px-3 rounded-md font-medium shrink-0">Dùng</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /* =========================================================================
+           ĐIỀU KHIỂN SIDE PANEL TRONG PHÒNG HỌP & GLOBAL DRAWER
+           ========================================================================= */
+        let currentGlobalPanelType = null;
+
+        function openSidePanel(type) {
+            currentGlobalPanelType = type;
+            const titles = {
+                stats: 'Thống kê & Lịch sử giờ họp',
+                theme: 'Trang trí & Giao diện',
+                server: 'Cài đặt máy chủ cuộc gọi'
+            };
+            document.getElementById('global-drawer-title').textContent = titles[type] || '';
+            const body = document.getElementById('global-drawer-body');
+            if (type === 'stats') body.innerHTML = buildStatsPanelHTML();
+            if (type === 'theme') body.innerHTML = buildThemePanelHTML();
+            if (type === 'server') body.innerHTML = buildServerPanelHTML();
+
+            document.getElementById('global-drawer-backdrop').classList.remove('hidden');
+            document.getElementById('global-drawer').classList.remove('translate-x-full');
+            lucide.createIcons();
+        }
+
+        function closeGlobalDrawer() {
+            currentGlobalPanelType = null;
+            document.getElementById('global-drawer-backdrop').classList.add('hidden');
+            document.getElementById('global-drawer').classList.add('translate-x-full');
+        }
+
+        function toggleMeetingSidePanel(type) {
+            const panel = document.getElementById('meeting-side-panel');
+            if (activeMeetingPanel === type && !panel.classList.contains('hidden')) {
+                closeMeetingSidePanel();
+                return;
+            }
+            activeMeetingPanel = type;
+            panel.classList.remove('hidden');
+            panel.classList.add('flex');
+            renderMeetingSidePanelContent(type);
+
+            // Đánh dấu nút đang mở trên thanh điều khiển
+            ['ctrl-vb', 'ctrl-info', 'ctrl-stats'].forEach(id => {
+                const b = document.getElementById(id);
+                if (!b) return;
+                b.classList.remove('is-active');
+            });
+            if (type === 'vb') document.getElementById('ctrl-vb')?.classList.add('is-active');
+        }
+
+        function renderMeetingSidePanelContent(type) {
+            const titles = {
+                vb: 'Hiệu ứng & Phông nền',
+                info: 'Chi tiết cuộc họp',
+                stats: 'Thống kê giờ họp'
+            };
+            document.getElementById('meeting-panel-title').textContent = titles[type] || '';
+            const body = document.getElementById('meeting-panel-body');
+            if (type === 'vb') body.innerHTML = buildVirtualBgPanelHTML();
+            if (type === 'info') body.innerHTML = buildMeetingInfoPanelHTML();
+            if (type === 'stats') body.innerHTML = buildStatsPanelHTML();
+            lucide.createIcons();
+        }
+
+        function closeMeetingSidePanel() {
+            activeMeetingPanel = null;
+            const panel = document.getElementById('meeting-side-panel');
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+            document.getElementById('ctrl-vb')?.classList.remove('is-active');
+        }
+
+        function refreshOpenPanels() {
+            if (currentGlobalPanelType) openSidePanel(currentGlobalPanelType);
+            if (activeMeetingPanel) renderMeetingSidePanelContent(activeMeetingPanel);
+        }
+
+        /* =========================================================================
+           MÁY CHỦ & GIAO DIỆN
+           ========================================================================= */
+        function selectServer(domain) {
+            prefs.server = domain;
+            saveUserPrefs();
+            updateServerLabels();
+            showToast(`Đã chuyển máy chủ sang ${domain}.`);
+            refreshOpenPanels();
+
+            // Nếu đang trong phòng họp, hỏi chuyển ngay bằng nút Kết nối lại
+            if (!document.getElementById('meeting-view').classList.contains('hidden') && currentRoomCode) {
+                closeGlobalDrawer();
+                joinMeetingRoom(currentRoomCode);
+            }
+        }
+
+        function applyCustomServer() {
+            const val = document.getElementById('custom-server-input')?.value.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+            if (!val) {
+                showToast('Vui lòng nhập tên miền máy chủ hợp lệ.');
+                return;
+            }
+            selectServer(val);
+        }
+
+        function updateServerLabels() {
+            const el = document.getElementById('home-server-label');
+            if (el) el.textContent = prefs.server;
+        }
+
+        function applyThemePreset(key) {
+            const t = THEME_PRESETS[key];
+            if (!t) return;
+            themeConfig.preset = key;
+            themeConfig.accent = t.accent;
+            const r = document.documentElement;
+            r.style.setProperty('--accent', t.accent);
+            r.style.setProperty('--accent-hover', t.accentHover);
+            r.style.setProperty('--accent-soft', t.accentSoft);
+            r.style.setProperty('--accent-text', t.accentText);
+            r.style.setProperty('--surface', t.surface);
+            r.style.setProperty('--surface-alt', t.surfaceAlt);
+            r.style.setProperty('--surface-hover', t.surfaceHover);
+            r.style.setProperty('--text-primary', t.textPrimary);
+            r.style.setProperty('--text-secondary', t.textSecondary);
+            r.style.setProperty('--border', t.border);
+            localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(themeConfig));
+            if (currentGlobalPanelType === 'theme') openSidePanel('theme');
+        }
+
+        function applyCustomAccent(hex) {
+            themeConfig.accent = hex;
+            const r = document.documentElement;
+            r.style.setProperty('--accent', hex);
+            r.style.setProperty('--accent-hover', hex);
+            r.style.setProperty('--accent-text', hex);
+            r.style.setProperty('--accent-soft', hexToRgba(hex, 0.14));
+            localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(themeConfig));
+        }
+
+        function applyBgStyle(styleClass) {
+            themeConfig.bgStyle = styleClass;
+            document.body.classList.remove('bg-lofi-mist', 'bg-lofi-sage', 'bg-lofi-warm');
+            if (styleClass !== 'none') {
+                document.body.classList.add(styleClass);
+                if (themeConfig.preset === 'dark') applyThemePreset('google');
+            }
+            localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(themeConfig));
+            if (currentGlobalPanelType === 'theme') openSidePanel('theme');
+        }
+
+        function applyFont(fontName) {
+            themeConfig.font = fontName;
+            document.documentElement.style.setProperty('--font-main', `'${fontName}', 'Be Vietnam Pro', sans-serif`);
+            localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(themeConfig));
+        }
+
+        function hexToRgba(hex, alpha) {
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        /* =========================================================================
+           MODAL THÊM THỦ CÔNG & SAO LƯU JSON
+           ========================================================================= */
+        function openManualModal() {
+            document.getElementById('manual-date').value = getTodayStr();
+            document.getElementById('manual-room').value = currentRoomCode || document.getElementById('room-input').value.trim() || 'Họp nhóm';
+            document.getElementById('manual-topic').value = prefs.topic || '';
+            const modal = document.getElementById('manual-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeManualModal() {
+            const modal = document.getElementById('manual-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitManualSession(e) {
+            e.preventDefault();
+            const room = document.getElementById('manual-room').value.trim();
+            const topic = document.getElementById('manual-topic').value.trim();
+            const mins = parseInt(document.getElementById('manual-minutes').value, 10);
+            const dateStr = document.getElementById('manual-date').value || getTodayStr();
+            if (mins > 0) {
+                addSession(room, topic, mins, dateStr);
+                closeManualModal();
+                refreshOpenPanels();
+                showToast(`Đã lưu buổi họp "${room}" (${formatDurationCompact(mins)}).`);
+            }
+        }
+
+        function exportDataJSON() {
+            const blob = new Blob([JSON.stringify({ sessions, theme: themeConfig, prefs }, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `CozyMeet_Backup_${getTodayStr()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã xuất tệp sao lưu JSON.');
+        }
+
+        function importDataJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (Array.isArray(data.sessions)) {
+                        sessions = data.sessions;
+                        localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+                        renderAllStats();
+                        refreshOpenPanels();
+                        showToast('Đã khôi phục dữ liệu thành công.');
+                    }
+                } catch (err) {
+                    showToast('Tệp JSON không hợp lệ.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function saveUserPrefs() {
+            prefs.displayName = document.getElementById('display-name-input').value;
+            prefs.topic = document.getElementById('meeting-topic-input').value;
+            localStorage.setItem(STORAGE_KEYS.PREFS, JSON.stringify(prefs));
+            updatePreviewAvatar();
+        }
+
+        /* =========================================================================
+           KHỞI TẠO ỨNG DỤNG
+           ========================================================================= */
+        window.onload = function () {
+            try {
+                // Đọc dữ liệu cũ (tương thích ngược với phiên bản trước nếu có)
+                const savedSessions = localStorage.getItem(STORAGE_KEYS.SESSIONS) || localStorage.getItem('cozystudy_meetings_v2');
+                if (savedSessions) sessions = JSON.parse(savedSessions);
+
+                const savedPrefs = localStorage.getItem(STORAGE_KEYS.PREFS);
+                if (savedPrefs) prefs = { ...prefs, ...JSON.parse(savedPrefs) };
+
+                const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+                if (savedTheme) themeConfig = { ...themeConfig, ...JSON.parse(savedTheme) };
+
+                // Tự động điền mã phòng & máy chủ từ đường liên kết mời (?room=...&server=...)
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('server')) {
+                    prefs.server = params.get('server');
+                }
+                if (params.get('room')) {
+                    document.getElementById('room-input').value = params.get('room');
+                    onRoomInputChange();
+                }
+            } catch (err) {}
+
+            // Khôi phục giao diện & tùy chọn
+            document.getElementById('display-name-input').value = prefs.displayName || '';
+            document.getElementById('meeting-topic-input').value = prefs.topic || '';
+            updatePreviewAvatar();
+            updateServerLabels();
+
+            if (THEME_PRESETS[themeConfig.preset]) applyThemePreset(themeConfig.preset);
+            if (themeConfig.accent) applyCustomAccent(themeConfig.accent);
+            if (themeConfig.bgStyle) applyBgStyle(themeConfig.bgStyle);
+            if (themeConfig.font) applyFont(themeConfig.font);
+
+            updateLiveClock();
+            setInterval(updateLiveClock, 15000);
+            renderAllStats();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
